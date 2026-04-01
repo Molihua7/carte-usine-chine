@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Carte Usine Chine</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #1c2333;
+    --ocean: #1a2744;
+    --land-inactive: #2e3d5c;
+    --land-border: #3d5278;
+    --highlight-fill: #c8895a;
+    --highlight-border: #e8472a;
+    --city-color: #4fc3f7;
+    --gold: #e8c97a;
+    --text-light: #d0daf0;
+    --text-dim: #7a8aaa;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 36px 20px 40px;
+    color: var(--text-light);
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+
+  header .eyebrow {
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 8px;
+  }
+
+  header h1 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 2.2rem;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.1;
+    letter-spacing: 0.02em;
+  }
+
+  header .sub {
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 8px;
+    letter-spacing: 0.05em;
+  }
+
+  .map-wrapper {
+    width: 100%;
+    max-width: 1000px;
+    background: var(--ocean);
+    border-radius: 12px;
+    border: 1px solid #2d3f62;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04);
+    overflow: hidden;
+    position: relative;
+  }
+
+  #map-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  /* Province paths */
+  .province-inactive {
+    fill: var(--land-inactive);
+    stroke: var(--land-border);
+    stroke-width: 0.6;
+    transition: fill 0.2s;
+  }
+
+  .province-highlight {
+    fill: #b87850;
+    stroke: var(--highlight-border);
+    stroke-width: 2;
+    filter: drop-shadow(0 0 6px rgba(232,71,42,0.4));
+    cursor: pointer;
+    transition: fill 0.2s;
+  }
+  .province-highlight:hover { fill: #d4926a; }
+
+  /* City dots */
+  .city-dot {
+    fill: var(--city-color);
+    stroke: rgba(79,195,247,0.3);
+    stroke-width: 4;
+    cursor: pointer;
+  }
+  .city-dot:hover { fill: #fff; }
+
+  /* Province labels */
+  .prov-label-bg {
+    fill: var(--highlight-border);
+    rx: 3;
+    opacity: 0.9;
+  }
+  .prov-label-text {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 9.5px;
+    font-weight: 600;
+    fill: white;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    letter-spacing: 0.06em;
+    pointer-events: none;
+  }
+
+  /* City label */
+  .city-label {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 8.5px;
+    font-weight: 500;
+    fill: #9dd8f8;
+    pointer-events: none;
+  }
+
+  /* Inactive province label */
+  .inactive-label {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 9px;
+    fill: var(--text-dim);
+    pointer-events: none;
+    text-anchor: middle;
+  }
+
+  /* Tooltip */
+  #tooltip {
+    position: fixed;
+    background: #0d1626;
+    border: 1px solid #3d5278;
+    color: var(--text-light);
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    pointer-events: none;
+    display: none;
+    max-width: 240px;
+    line-height: 1.7;
+    z-index: 200;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+  }
+  #tooltip .t-name {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--gold);
+    margin-bottom: 5px;
+    display: block;
+    letter-spacing: 0.05em;
+  }
+  #tooltip .t-spec {
+    color: #aac4e8;
+    font-size: 11px;
+    margin-bottom: 4px;
+  }
+  #tooltip .t-cities {
+    color: var(--city-color);
+    font-size: 11px;
+  }
+
+  /* Legend */
+  .legend-bar {
+    display: flex;
+    gap: 28px;
+    justify-content: center;
+    margin-top: 20px;
+    flex-wrap: wrap;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    color: var(--text-dim);
+  }
+  .leg-swatch {
+    width: 20px; height: 13px; border-radius: 3px;
+  }
+  .leg-province { background: #b87850; border: 2px solid var(--highlight-border); }
+  .leg-city { background: var(--city-color); border-radius: 50%; width: 11px; height: 11px; }
+  .leg-inactive { background: var(--land-inactive); border: 1px solid var(--land-border); }
+
+  /* Table */
+  .info-table-wrap {
+    width: 100%;
+    max-width: 1000px;
+    margin-top: 32px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid #2d3f62;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  thead tr {
+    background: #0d1626;
+  }
+
+  thead th {
+    padding: 11px 16px;
+    text-align: left;
+    color: var(--gold);
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    border-bottom: 1px solid #2d3f62;
+  }
+
+  tbody tr {
+    border-bottom: 1px solid #24334f;
+    background: #1a2540;
+    transition: background 0.15s;
+  }
+  tbody tr:nth-child(even) { background: #1e2d4a; }
+  tbody tr:hover { background: #243255; }
+
+  tbody td {
+    padding: 9px 16px;
+    color: var(--text-light);
+    vertical-align: middle;
+  }
+  tbody td:first-child {
+    font-weight: 600;
+    color: #e8774a;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+  tbody td:last-child {
+    color: var(--city-color);
+    font-size: 11px;
+  }
+
+  footer {
+    margin-top: 24px;
+    font-size: 10px;
+    color: #3a4a66;
+    letter-spacing: 0.06em;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<div id="tooltip">
+  <span class="t-name" id="tt-name"></span>
+  <div class="t-spec" id="tt-spec"></div>
+  <div class="t-cities" id="tt-cities"></div>
+</div>
+
+<header>
+  <div class="eyebrow">Géographie économique</div>
+  <h1>Zones Industrielles de Chine</h1>
+  <p class="sub">Provinces encadrées en rouge · Villes industrielles en bleu</p>
+</header>
+
+<div class="map-wrapper">
+  <svg id="map-svg" viewBox="0 0 960 820" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="glow">
+        <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+        <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+      <filter id="prov-glow">
+        <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#e8472a" flood-opacity="0.5"/>
+      </filter>
+      <!-- Ocean grid pattern -->
+      <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+        <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(255,255,255,0.025)" stroke-width="0.5"/>
+      </pattern>
+    </defs>
+
+    <!-- Ocean background -->
+    <rect width="960" height="820" fill="#172038"/>
+    <rect width="960" height="820" fill="url(#grid)"/>
+
+    <!-- ===================== INACTIVE PROVINCES ===================== -->
+    <!-- Xinjiang -->
+    <path class="province-inactive" d="M 55,95 L 80,62 L 140,45 L 210,48 L 265,72 L 295,105 L 305,150 L 295,200 L 270,240 L 240,268 L 200,285 L 160,278 L 120,260 L 85,230 L 60,195 L 48,150 Z"/>
+    <text class="inactive-label" x="170" y="175">Xinjiang</text>
+
+    <!-- Tibet -->
+    <path class="province-inactive" d="M 95,355 L 145,325 L 210,308 L 270,315 L 320,335 L 345,375 L 340,420 L 310,455 L 265,470 L 210,468 L 160,450 L 120,420 L 98,385 Z"/>
+    <text class="inactive-label" x="222" y="398">Tibet</text>
+
+    <!-- Qinghai -->
+    <path class="province-inactive" d="M 200,268 L 270,248 L 330,248 L 380,265 L 400,295 L 395,340 L 360,368 L 320,375 L 270,360 L 230,340 L 205,310 Z"/>
+    <text class="inactive-label" x="302" y="318">Qinghai</text>
+
+    <!-- Gansu (elongated NW-SE) -->
+    <path class="province-inactive" d="M 265,128 L 310,108 L 365,112 L 405,128 L 430,155 L 435,195 L 420,230 L 395,255 L 360,265 L 320,258 L 290,238 L 270,210 L 258,178 Z"/>
+    <text class="inactive-label" x="350" y="190">Gansu</text>
+
+    <!-- Inner Mongolia -->
+    <path class="province-inactive" d="M 295,95 L 360,70 L 440,58 L 530,52 L 600,60 L 650,80 L 680,108 L 668,140 L 640,160 L 600,172 L 555,178 L 500,180 L 450,175 L 410,168 L 375,158 L 340,145 L 312,130 Z"/>
+    <text class="inactive-label" x="490" y="130">Mongolie Intérieure</text>
+
+    <!-- Ningxia (tiny) -->
+    <path class="province-inactive" d="M 408,193 L 432,185 L 448,198 L 446,222 L 428,232 L 410,225 Z"/>
+    <text class="inactive-label" x="428" y="210" font-size="7">Ningxia</text>
+
+    <!-- Shanxi -->
+    <path class="province-inactive" d="M 530,168 L 570,162 L 600,175 L 608,210 L 605,248 L 588,275 L 562,285 L 535,278 L 518,255 L 515,222 L 520,192 Z"/>
+    <text class="inactive-label" x="562" y="228">Shanxi</text>
+
+    <!-- Shaanxi -->
+    <path class="province-inactive" d="M 432,195 L 510,188 L 522,220 L 520,268 L 510,315 L 498,350 L 476,370 L 452,365 L 435,340 L 428,300 L 425,255 L 428,228 Z"/>
+    <text class="inactive-label" x="476" y="280">Shaanxi</text>
+
+    <!-- Sichuan -->
+    <path class="province-inactive" d="M 345,375 L 430,355 L 468,368 L 480,405 L 482,455 L 468,498 L 440,520 L 398,528 L 355,515 L 322,488 L 308,450 L 312,410 Z"/>
+    <text class="inactive-label" x="398" y="450">Sichuan</text>
+
+    <!-- Chongqing -->
+    <path class="province-inactive" d="M 466,455 L 492,442 L 510,455 L 508,480 L 490,490 L 466,482 Z" fill="#263548" stroke="#3a5070" stroke-width="0.5"/>
+    <text class="inactive-label" x="488" y="470" font-size="7">Chongqing</text>
+
+    <!-- Guizhou -->
+    <path class="province-inactive" d="M 460,512 L 520,502 L 558,512 L 572,545 L 558,575 L 520,588 L 480,582 L 450,560 L 444,535 Z"/>
+    <text class="inactive-label" x="508" y="548">Guizhou</text>
+
+    <!-- Yunnan -->
+    <path class="province-inactive" d="M 352,515 L 445,518 L 468,555 L 465,605 L 438,645 L 392,658 L 345,645 L 310,608 L 302,562 L 322,530 Z"/>
+    <text class="inactive-label" x="385" y="585">Yunnan</text>
+
+    <!-- Guangxi -->
+    <path class="province-inactive" d="M 530,575 L 610,558 L 650,568 L 668,600 L 658,638 L 622,660 L 572,668 L 530,652 L 508,622 L 510,590 Z"/>
+    <text class="inactive-label" x="582" y="618">Guangxi</text>
+
+    <!-- Hunan -->
+    <path class="province-inactive" d="M 572,468 L 632,458 L 660,478 L 668,518 L 655,558 L 622,572 L 585,565 L 558,542 L 550,505 Z"/>
+    <text class="inactive-label" x="609" y="515">Hunan</text>
+
+    <!-- Anhui -->
+    <path class="province-inactive" d="M 652,318 L 698,308 L 720,328 L 728,368 L 718,408 L 695,428 L 665,425 L 645,400 L 638,365 L 640,338 Z"/>
+    <text class="inactive-label" x="682" y="372">Anhui</text>
+
+    <!-- Liaoning -->
+    <path class="province-inactive" d="M 672,148 L 720,135 L 762,140 L 790,162 L 788,195 L 762,215 L 728,222 L 695,215 L 670,195 L 660,172 Z"/>
+    <text class="inactive-label" x="728" y="182">Liaoning</text>
+
+    <!-- Heilongjiang -->
+    <path class="province-inactive" d="M 695,55 L 775,42 L 848,48 L 892,80 L 900,125 L 878,162 L 840,182 L 800,188 L 760,182 L 725,165 L 700,140 L 688,108 Z"/>
+    <text class="inactive-label" x="800" y="118">Heilongjiang</text>
+
+
+    <!-- ===================== HIGHLIGHTED PROVINCES ===================== -->
+
+    <!-- Province data stored as JS objects for tooltip, drawn here as paths -->
+
+    <!-- HEBEI -->
+    <path class="province-highlight" d="M 578,172 L 632,162 L 668,172 L 680,198 L 678,230 L 660,255 L 635,268 L 605,265 L 582,248 L 572,225 L 572,200 Z"
+      data-name="HEBEI" data-spec="Acier, métallurgie, sidérurgie" data-cities="Shijiazhuang, Tianjin"/>
+
+    <!-- SHANDONG -->
+    <path class="province-highlight" d="M 598,238 L 665,228 L 715,238 L 738,262 L 732,295 L 705,312 L 668,318 L 635,308 L 608,288 L 595,265 Z"
+      data-name="SHANDONG" data-spec="Industrie lourde, agroalimentaire, machines" data-cities="Qingdao, Jinan"/>
+
+    <!-- JILIN -->
+    <path class="province-highlight" d="M 700,108 L 755,98 L 805,105 L 832,128 L 828,158 L 800,175 L 762,180 L 728,172 L 705,150 Z"
+      data-name="JILIN" data-spec="Industrie automobile" data-cities="Changchun"/>
+
+    <!-- JIANGSU -->
+    <path class="province-highlight" d="M 660,268 L 708,258 L 745,270 L 760,300 L 758,340 L 740,368 L 712,380 L 682,375 L 660,355 L 648,325 L 648,298 Z"
+      data-name="JIANGSU" data-spec="Technologie avancée, électronique, industrie lourde" data-cities="Suzhou, Nanjing, Wuxi, Changshu"/>
+
+    <!-- HENAN -->
+    <path class="province-highlight" d="M 528,270 L 598,260 L 638,272 L 648,302 L 642,340 L 620,362 L 588,370 L 555,362 L 528,340 L 518,310 Z"
+      data-name="HENAN" data-spec="Agroalimentaire, électronique (smartphones)" data-cities="Zhengzhou"/>
+
+    <!-- HUBEI -->
+    <path class="province-highlight" d="M 505,368 L 582,358 L 628,368 L 648,395 L 645,432 L 622,452 L 582,460 L 545,455 L 515,435 L 502,408 Z"
+      data-name="HUBEI" data-spec="Automobile, industrie lourde" data-cities="Wuhan"/>
+
+    <!-- JIANGXI -->
+    <path class="province-highlight" d="M 660,432 L 705,420 L 732,438 L 740,475 L 730,515 L 705,538 L 672,540 L 645,522 L 632,488 L 635,458 Z"
+      data-name="JIANGXI" data-spec="Céramique, artisanat industriel" data-cities="Jingdezhen, Nanchang"/>
+
+    <!-- ZHEJIANG -->
+    <path class="province-highlight" d="M 748,348 L 790,338 L 818,358 L 825,398 L 815,438 L 790,458 L 758,462 L 732,445 L 720,412 L 722,375 Z"
+      data-name="ZHEJIANG" data-spec="PME industrielles, e-commerce, petits produits" data-cities="Yiwu, Ningbo, Hangzhou, Wenzhou, Shaoxing"/>
+
+    <!-- FUJIAN -->
+    <path class="province-highlight" d="M 740,462 L 795,448 L 828,465 L 838,505 L 828,545 L 800,562 L 765,558 L 742,535 L 730,498 Z"
+      data-name="FUJIAN" data-spec="Chaussures, textile export" data-cities="Putian, Fuzhou"/>
+
+    <!-- GUANGDONG -->
+    <path class="province-highlight" d="M 568,628 L 645,610 L 710,615 L 748,642 L 752,680 L 730,712 L 690,728 L 645,730 L 605,718 L 572,692 L 552,660 Z"
+      data-name="GUANGDONG" data-spec="Électronique, textile, meubles, production massive" data-cities="Guangzhou, Shenzhen, Dongguan, Foshan"/>
+
+
+    <!-- ===================== PROVINCE LABELS (red boxes) ===================== -->
+
+    <!-- Helper: rect + text for each -->
+    <!-- HEBEI -->
+    <rect x="596" y="208" width="56" height="15" rx="2.5" fill="#cc2200" opacity="0.92"/>
+    <text class="prov-label-text" x="624" y="216">HEBEI</text>
+
+    <!-- SHANDONG -->
+    <rect x="636" y="266" width="70" height="15" rx="2.5" fill="#cc2200" opacity="0.92"/>
+    <text class="prov-label-text" x="671" y="274">SHANDONG</text>
+
+    <!-- JILIN -->
+    <rect x="742" y="135" width="42" height="15" rx="2.5" fill="#cc2200" opacity="0.92"/>
+    <text class="prov-label-text" x="763" y="143">JILIN</text>
+
+    <!-- JIANGSU -->
+    <rect x="680" y="308" width="62" height="15" rx="2.5" fill="#cc2200" opacity="0.92"/>
+    <text class="prov-label-text" x="711" y="316">JIANGSU</text>
+
+    <!-- HENAN -->
+    <rect x="556" y="308" width="54" height="15" rx="2.5" fill="#cc2200" opacity="0.92"/>
+    <text class="prov-label-text" x="583" y="316">HENAN</text>
+
+    <!-- HUBEI -->
+    <rect x="557" y="402" width="50" height="15" rx="2.5" fill="#cc2200" opacity="0.92"/>
+    <text class="prov-label-text" x="582" y="410">HUBEI</text>
+
+    <!-- JIANGXI -->
+    <rect x="666" y="478" width="60" height="15" rx="2.5" fill="#cc2200" opacity="0.92"/>
+    <text class="prov-label-text" x="696" y="486">JIANGXI</text>
+
+    <!-- ZHEJIANG -->
+    <rect x="754" y="395" width="66" height="15" rx="2.5" fill="#cc2200" opacity="0.92"/>
+    <text class="prov-label-text" x="787" y="403">ZHEJIANG</text>
+
+    <!-- FUJIAN -->
+    <rect x="762" y="500" width="52" height="15" rx="2.5" fill="#cc2200" opacity="0.92"/>
+    <text class="prov-label-text" x="788" y="508">FUJIAN</text>
+
+    <!-- GUANGDONG -->
+    <rect x="622" y="665" width="86" height="15" rx="2.5" fill="#cc2200" opacity="0.92"/>
+    <text class="prov-label-text" x="665" y="673">GUANGDONG</text>
+
+
+    <!-- ===================== CITY DOTS + LABELS ===================== -->
+
+    <!-- GUANGDONG -->
+    <circle class="city-dot" cx="638" cy="688" r="4.5" filter="url(#glow)"/>
+    <text class="city-label" x="646" y="686">Guangzhou</text>
+
+    <circle class="city-dot" cx="680" cy="710" r="4" filter="url(#glow)"/>
+    <text class="city-label" x="688" y="708">Shenzhen</text>
+
+    <circle class="city-dot" cx="660" cy="700" r="3.5"/>
+    <text class="city-label" x="668" y="698">Dongguan</text>
+
+    <circle class="city-dot" cx="620" cy="695" r="3.5"/>
+    <text class="city-label" x="596" y="694">Foshan</text>
+
+    <!-- ZHEJIANG -->
+    <circle class="city-dot" cx="762" cy="385" r="4.5" filter="url(#glow)"/>
+    <text class="city-label" x="770" y="383">Hangzhou</text>
+
+    <circle class="city-dot" cx="800" cy="410" r="4" filter="url(#glow)"/>
+    <text class="city-label" x="808" y="408">Ningbo</text>
+
+    <circle class="city-dot" cx="782" cy="428" r="3.5"/>
+    <text class="city-label" x="790" y="426">Yiwu</text>
+
+    <circle class="city-dot" cx="808" cy="448" r="3.5"/>
+    <text class="city-label" x="812" y="442">Wenzhou</text>
+
+    <circle class="city-dot" cx="765" cy="405" r="3.5"/>
+    <text class="city-label" x="745" y="418">Shaoxing</text>
+
+    <!-- JIANGSU -->
+    <circle class="city-dot" cx="695" cy="315" r="4.5" filter="url(#glow)"/>
+    <text class="city-label" x="702" y="313">Nanjing</text>
+
+    <circle class="city-dot" cx="732" cy="332" r="4" filter="url(#glow)"/>
+    <text class="city-label" x="740" y="330">Suzhou</text>
+
+    <circle class="city-dot" cx="720" cy="318" r="3.5"/>
+    <text class="city-label" x="726" y="308">Wuxi</text>
+
+    <circle class="city-dot" cx="742" cy="305" r="3.5"/>
+    <text class="city-label" x="748" y="302">Changshu</text>
+
+    <!-- SHANDONG -->
+    <circle class="city-dot" cx="652" cy="272" r="4.5" filter="url(#glow)"/>
+    <text class="city-label" x="660" y="270">Jinan</text>
+
+    <circle class="city-dot" cx="708" cy="268" r="4.5" filter="url(#glow)"/>
+    <text class="city-label" x="716" y="266">Qingdao</text>
+
+    <!-- FUJIAN -->
+    <circle class="city-dot" cx="780" cy="530" r="4.5" filter="url(#glow)"/>
+    <text class="city-label" x="788" y="528">Fuzhou</text>
+
+    <circle class="city-dot" cx="800" cy="512" r="3.5"/>
+    <text class="city-label" x="808" y="510">Putian</text>
+
+    <!-- HUBEI -->
+    <circle class="city-dot" cx="578" cy="418" r="5" filter="url(#glow)"/>
+    <text class="city-label" x="586" y="416">Wuhan</text>
+
+    <!-- HENAN -->
+    <circle class="city-dot" cx="572" cy="308" r="4.5" filter="url(#glow)"/>
+    <text class="city-label" x="580" y="306">Zhengzhou</text>
+
+    <!-- HEBEI -->
+    <circle class="city-dot" cx="618" cy="235" r="4.5" filter="url(#glow)"/>
+    <text class="city-label" x="626" y="233">Shijiazhuang</text>
+
+    <!-- Pékin (reference) -->
+    <circle cx="645" cy="195" r="5" fill="#f8cc60" stroke="rgba(248,204,96,0.3)" stroke-width="5" filter="url(#glow)"/>
+    <text x="654" y="193" font-family="DM Sans,sans-serif" font-size="9" font-weight="600" fill="#f8cc60">Pékin</text>
+
+    <!-- Tianjin -->
+    <circle class="city-dot" cx="668" cy="208" r="3.5"/>
+    <text class="city-label" x="676" y="206">Tianjin</text>
+
+    <!-- JILIN -->
+    <circle class="city-dot" cx="768" cy="138" r="4.5" filter="url(#glow)"/>
+    <text class="city-label" x="776" y="136">Changchun</text>
+
+    <!-- JIANGXI -->
+    <circle class="city-dot" cx="690" cy="462" r="4.5" filter="url(#glow)"/>
+    <text class="city-label" x="698" y="460">Jingdezhen</text>
+
+    <!-- Shanghai (special) -->
+    <circle cx="760" cy="360" r="6" fill="#f8cc60" stroke="rgba(248,204,96,0.35)" stroke-width="5" filter="url(#glow)"/>
+    <text x="769" y="357" font-family="DM Sans,sans-serif" font-size="9.5" font-weight="700" fill="#f8cc60">Shanghai</text>
+
+    <!-- ===================== DECORATIVE ELEMENTS ===================== -->
+
+    <!-- Taiwan -->
+    <ellipse cx="838" cy="600" rx="14" ry="22" fill="#263848" stroke="#3a5070" stroke-width="0.8"/>
+    <text x="838" y="632" text-anchor="middle" font-family="DM Sans,sans-serif" font-size="8" fill="#5a7090">Taïwan</text>
+
+    <!-- Hong Kong label -->
+    <circle cx="720" cy="730" r="3" fill="#888"/>
+    <text x="728" y="732" font-family="DM Sans,sans-serif" font-size="8" fill="#5a7090">Hong Kong</text>
+
+    <!-- North arrow -->
+    <g transform="translate(52, 740)">
+      <circle r="20" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.1)" stroke-width="1"/>
+      <polygon points="0,-14 4,4 0,0 -4,4" fill="white" opacity="0.8"/>
+      <polygon points="0,14 4,-4 0,0 -4,-4" fill="white" opacity="0.3"/>
+      <text x="0" y="-20" text-anchor="middle" font-family="DM Sans,sans-serif" font-size="9" fill="rgba(255,255,255,0.7)" font-weight="600">N</text>
+    </g>
+
+    <!-- Scale bar -->
+    <g transform="translate(95, 756)">
+      <line x1="0" y1="0" x2="100" y2="0" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/>
+      <line x1="0" y1="-4" x2="0" y2="4" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/>
+      <line x1="100" y1="-4" x2="100" y2="4" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/>
+      <text x="50" y="14" text-anchor="middle" font-family="DM Sans,sans-serif" font-size="9" fill="rgba(255,255,255,0.4)">≈ 500 km</text>
+    </g>
+
+    <!-- Source label -->
+    <text x="908" y="800" text-anchor="end" font-family="DM Sans,sans-serif" font-size="8" fill="#2a3a55">Carte schématique à visée pédagogique</text>
+
+  </svg>
+</div>
+
+<div class="legend-bar">
+  <div class="legend-item">
+    <div class="leg-swatch leg-province"></div>
+    Province industrielle (encadrée en rouge)
+  </div>
+  <div class="legend-item">
+    <div class="leg-swatch leg-city"></div>
+    Ville industrielle clé
+  </div>
+  <div class="legend-item" style="gap:6px">
+    <div style="width:10px;height:10px;background:#f8cc60;border-radius:50%;"></div>
+    Métropole majeure
+  </div>
+  <div class="legend-item">
+    <div class="leg-swatch leg-inactive"></div>
+    Autre province
+  </div>
+</div>
+
+<div class="info-table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Province</th>
+        <th>Spécialité industrielle</th>
+        <th>Villes clés</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>GUANGDONG</td>
+        <td>Électronique, textile, meubles, production massive</td>
+        <td>Guangzhou · Shenzhen · Dongguan · Foshan</td>
+      </tr>
+      <tr>
+        <td>ZHEJIANG</td>
+        <td>PME industrielles, e-commerce, petits produits</td>
+        <td>Yiwu · Ningbo · Hangzhou · Wenzhou · Shaoxing</td>
+      </tr>
+      <tr>
+        <td>JIANGSU</td>
+        <td>Technologie avancée, électronique, industrie lourde</td>
+        <td>Suzhou · Nanjing · Wuxi · Changshu</td>
+      </tr>
+      <tr>
+        <td>SHANDONG</td>
+        <td>Industrie lourde, agroalimentaire, machines</td>
+        <td>Qingdao · Jinan</td>
+      </tr>
+      <tr>
+        <td>FUJIAN</td>
+        <td>Chaussures, textile export</td>
+        <td>Putian · Fuzhou</td>
+      </tr>
+      <tr>
+        <td>HUBEI</td>
+        <td>Automobile, industrie lourde</td>
+        <td>Wuhan</td>
+      </tr>
+      <tr>
+        <td>HENAN</td>
+        <td>Agroalimentaire, électronique (smartphones)</td>
+        <td>Zhengzhou</td>
+      </tr>
+      <tr>
+        <td>HEBEI</td>
+        <td>Acier, métallurgie, sidérurgie</td>
+        <td>Shijiazhuang</td>
+      </tr>
+      <tr>
+        <td>JILIN</td>
+        <td>Industrie automobile</td>
+        <td>Changchun</td>
+      </tr>
+      <tr>
+        <td>JIANGXI</td>
+        <td>Céramique, artisanat industriel</td>
+        <td>Jingdezhen</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<footer>Carte pédagogique — République Populaire de Chine — Zones industrielles majeures</footer>
+
+<script>
+  const tooltip = document.getElementById('tooltip');
+  const ttName = document.getElementById('tt-name');
+  const ttSpec = document.getElementById('tt-spec');
+  const ttCities = document.getElementById('tt-cities');
+
+  document.querySelectorAll('.province-highlight').forEach(el => {
+    el.addEventListener('mouseenter', (e) => {
+      ttName.textContent = el.dataset.name;
+      ttSpec.textContent = el.dataset.spec;
+      ttCities.textContent = '🔵 ' + el.dataset.cities;
+      tooltip.style.display = 'block';
+    });
+    el.addEventListener('mousemove', (e) => {
+      let x = e.clientX + 16, y = e.clientY - 10;
+      if (x + 250 > window.innerWidth) x = e.clientX - 260;
+      tooltip.style.left = x + 'px';
+      tooltip.style.top = y + 'px';
+    });
+    el.addEventListener('mouseleave', () => {
+      tooltip.style.display = 'none';
+    });
+  });
+</script>
+</body>
+</html>
